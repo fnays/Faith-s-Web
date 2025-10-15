@@ -1,0 +1,409 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faith's Personal Web - Home</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #fce7f3, #e6fffa);
+            color: #374151;
+        }
+        .nav-bar {
+            background: #f472b6;
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .nav-bar a {
+            color: white;
+            text-decoration: none;
+            margin: 0 1.5rem;
+            font-size: 1.1rem;
+            font-family: 'Georgia', serif;
+            transition: color 0.3s;
+        }
+        .nav-bar a:hover {
+            color: #e6fffa;
+        }
+        .container {
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        .profile-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+        h1 {
+            color: #f472b6;
+            font-family: 'Georgia', serif;
+            text-align: center;
+        }
+        h2 {
+            color: #4db6ac;
+            font-size: 1.2rem;
+            margin-top: 1.5rem;
+        }
+        p, li {
+            line-height: 1.6;
+            font-size: 1rem;
+        }
+        .quote {
+            text-align: center;
+            font-style: italic;
+            color: #a78bfa;
+            margin: 1rem 0;
+        }
+        .logout-btn {
+            display: block;
+            width: 150px;
+            margin: 1rem auto;
+            padding: 0.8rem;
+            background: #f472b6;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .logout-btn:hover {
+            background: #db2777;
+        }
+        .editable-section {
+            margin: 1rem 0;
+        }
+        .input-group {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        .add-btn, .edit-btn, .delete-btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.3s;
+        }
+        .add-btn {
+            background: #f472b6;
+            color: white;
+        }
+        .add-btn:hover {
+            background: #db2777;
+        }
+        .edit-btn {
+            background: #4db6ac;
+            color: white;
+        }
+        .edit-btn:hover {
+            background: #2a9d8f;
+        }
+        .delete-btn {
+            background: #f87171;
+            color: white;
+        }
+        .delete-btn:hover {
+            background: #dc2626;
+        }
+        ul {
+            list-style: none;
+            padding: 0;
+        }
+        li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        .modal-content h2 {
+            color: #f472b6;
+            margin-bottom: 1rem;
+        }
+        .modal-content input {
+            width: 100%;
+            margin-bottom: 0.5rem;
+        }
+        .modal-btn {
+            padding: 0.5rem 1rem;
+            margin: 0.5rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .save-btn {
+            background: #f472b6;
+            color: white;
+        }
+        .save-btn:hover {
+            background: #db2777;
+        }
+        .cancel-btn {
+            background: #d1d5db;
+            color: #374151;
+        }
+        .cancel-btn:hover {
+            background: #b0b7c3;
+        }
+        .error {
+            color: #f87171;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        @media (max-width: 600px) {
+            .nav-bar {
+                flex-direction: column;
+                align-items: center;
+            }
+            .nav-bar a {
+                margin: 0.5rem 0;
+            }
+            .profile-card {
+                padding: 1rem;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            .input-group {
+                flex-direction: column;
+            }
+            .add-btn, .edit-btn, .delete-btn {
+                width: 100%;
+            }
+            .modal-content {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="home.html">Home</a>
+        <a href="timetable.html">Timetable</a>
+        <a href="memories.html">Memories</a>
+        <a href="calendar.html">Calendar</a>
+    </div>
+    <div class="container">
+        <div class="profile-card">
+            <h1>Faith's Personal Portal</h1>
+            <p class="quote">"Dream big, shine bright!"</p>
+            <h2>Name</h2>
+            <p>Faith N Wafula</p>
+            <h2>Date of Birth</h2>
+            <p>20/10/2006 </p>
+            <h2>Educational Details</h2>
+            <div class="editable-section">
+                <div class="input-group">
+                    <input type="text" id="education-input" placeholder="Add educational detail (e.g., High School, Grade 11)">
+                    <button class="add-btn" onclick="addItem('education')">Add</button>
+                </div>
+                <ul id="education-list"></ul>
+            </div>
+            <h2>Contacts</h2>
+            <ul>
+                <li>Email: fnayswa2@gmail.com </li>
+                <li>Phone: +254798153532 </li>
+            </ul>
+            <h2>Projects</h2>
+            <div class="editable-section">
+                <div class="input-group">
+                    <input type="text" id="project-input" placeholder="Add a project">
+                    <button class="add-btn" onclick="addItem('projects')">Add</button>
+                </div>
+                <ul id="project-list"></ul>
+            </div>
+            <h2>Talents</h2>
+            <div class="editable-section">
+                <div class="input-group">
+                    <input type="text" id="talent-input" placeholder="Add a talent">
+                    <button class="add-btn" onclick="addItem('talents')">Add</button>
+                </div>
+                <ul id="talent-list"></ul>
+            </div>
+            <h2>Interests/Hobbies</h2>
+            <div class="editable-section">
+                <div class="input-group">
+                    <input type="text" id="interest-input" placeholder="Add an interest">
+                    <button class="add-btn" onclick="addItem('interests')">Add</button>
+                </div>
+                <ul id="interest-list"></ul>
+            </div>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div id="edit-modal" class="modal">
+        <div class="modal-content">
+            <h2>Edit Item</h2>
+            <div class="input-group">
+                <input type="text" id="edit-input" placeholder="Edit item">
+            </div>
+            <p id="edit-error" class="error"></p>
+            <button class="modal-btn save-btn" onclick="saveItem()">Save</button>
+            <button class="modal-btn cancel-btn" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        // Check login state
+        if (localStorage.getItem('isLoggedIn') !== 'true') {
+            window.location.href = 'index.html';
+        }
+
+        function logout() {
+            localStorage.removeItem('isLoggedIn');
+            window.location.href = 'index.html';
+        }
+
+        // Initialize lists from localStorage
+        const sections = ['education', 'projects', 'talents', 'interests'];
+        sections.forEach(section => {
+            const items = JSON.parse(localStorage.getItem(section) || '[]');
+            renderList(section, items);
+        });
+
+        let editSection = '';
+        let editIndex = -1;
+
+        function addItem(section) {
+            const input = document.getElementById(`${section}-input`);
+            const value = input.value.trim();
+            if (!value) return;
+
+            const items = JSON.parse(localStorage.getItem(section) || '[]');
+            items.push(value);
+            localStorage.setItem(section, JSON.stringify(items));
+            renderList(section, items);
+            input.value = '';
+        }
+
+        function editItem(section, index) {
+            editSection = section;
+            editIndex = index;
+            const items = JSON.parse(localStorage.getItem(section) || '[]');
+            document.getElementById('edit-input').value = items[index];
+            document.getElementById('edit-error').textContent = '';
+            document.getElementById('edit-modal').style.display = 'flex';
+        }
+
+        function saveItem() {
+            const value = document.getElementById('edit-input').value.trim();
+            const error = document.getElementById('edit-error');
+            if (!value) {
+                error.textContent = 'Please enter a value.';
+                return;
+            }
+
+            const items = JSON.parse(localStorage.getItem(editSection) || '[]');
+            items[editIndex] = value;
+            localStorage.setItem(editSection, JSON.stringify(items));
+            renderList(editSection, items);
+            closeModal();
+        }
+
+        function deleteItem(section, index) {
+            const items = JSON.parse(localStorage.getItem(section) || '[]');
+            items.splice(index, 1);
+            localStorage.setItem(section, JSON.stringify(items));
+            renderList(section, items);
+        }
+
+        function renderList(section, items) {
+            const list = document.getElementById(`${section}-list`);
+            list.innerHTML = '';
+            items.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <span>${item}</span>
+                    <div>
+                        <button class="edit-btn" onclick="editItem('${section}', ${index})">Edit</button>
+                        <button class="delete-btn" onclick="deleteItem('${section}', ${index})">Delete</button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        function closeModal() {
+            document.getElementById('edit-modal').style.display = 'none';
+            editSection = '';
+            editIndex = -1;
+        }
+    </script>
+</body>
+</html>

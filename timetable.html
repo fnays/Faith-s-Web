@@ -1,0 +1,285 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faith's Personal Portal - Timetable</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #fce7f3, #e6fffa);
+            color: #374151;
+        }
+        .nav-bar {
+            background: #f472b6;
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .nav-bar a {
+            color: white;
+            text-decoration: none;
+            margin: 0 1.5rem;
+            font-size: 1.1rem;
+            font-family: 'Georgia', serif;
+            transition: color 0.3s;
+        }
+        .nav-bar a:hover {
+            color: #e6fffa;
+        }
+        .container {
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        .timetable-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #f472b6;
+            font-family: 'Georgia', serif;
+            text-align: center;
+        }
+        .quote {
+            text-align: center;
+            font-style: italic;
+            color: #a78bfa;
+            margin: 1rem 0;
+        }
+        .input-group {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        input[type="text"], select {
+            flex: 1;
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        .add-btn {
+            padding: 0.5rem 1rem;
+            background: #f472b6;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.3s;
+        }
+        .add-btn:hover {
+            background: #db2777;
+        }
+        .timetable-list {
+            list-style: none;
+            padding: 0;
+        }
+        .timetable-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .timetable-item span {
+            flex: 1;
+            text-align: left;
+        }
+        .edit-btn, .delete-btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.3s;
+        }
+        .edit-btn {
+            background: #4db6ac;
+            color: white;
+            margin-right: 0.5rem;
+        }
+        .edit-btn:hover {
+            background: #2a9d8f;
+        }
+        .delete-btn {
+            background: #f87171;
+            color: white;
+        }
+        .delete-btn:hover {
+            background: #dc2626;
+        }
+        @media (max-width: 600px) {
+            .nav-bar {
+                flex-direction: column;
+                align-items: center;
+            }
+            .nav-bar a {
+                margin: 0.5rem 0;
+            }
+            .timetable-card {
+                padding: 1rem;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            .input-group {
+                flex-direction: column;
+            }
+            input[type="text"], select, .add-btn {
+                width: 100%;
+            }
+            .timetable-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .timetable-item span {
+                margin-bottom: 0.5rem;
+            }
+            .edit-btn, .delete-btn {
+                width: 100%;
+                margin: 0.2rem 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="home.html">Home</a>
+        <a href="timetable.html">Timetable</a>
+        <a href="memories.html">Memories</a>
+        <a href="calendar.html">Calendar</a>
+    </div>
+    <div class="container">
+        <div class="timetable-card">
+            <h1>My Study Timetable</h1>
+            <p class="quote">"Stay organized, shine bright!"</p>
+            <div class="input-group">
+                <input type="text" id="subject-input" placeholder="Subject (e.g., Math)">
+                <select id="day-input">
+                    <option value="" disabled selected>Select Day</option>
+                    <option value="Monday">Monday</option>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                    <option value="Sunday">Sunday</option>
+                </select>
+                <input type="text" id="time-input" placeholder="Time (e.g., 9:00 AM - 10:00 AM)">
+                <button class="add-btn" onclick="addTimetableEntry()">Add</button>
+            </div>
+            <ul class="timetable-list" id="timetable-list"></ul>
+        </div>
+    </div>
+
+    <script>
+        // Check login state
+        if (localStorage.getItem('isLoggedIn') !== 'true') {
+            window.location.href = 'index.html';
+        }
+
+        // Initialize timetable from localStorage
+        const timetable = JSON.parse(localStorage.getItem('timetable') || '[]');
+        renderTimetable(timetable);
+
+        function addTimetableEntry() {
+            const subject = document.getElementById('subject-input').value.trim();
+            const day = document.getElementById('day-input').value;
+            const time = document.getElementById('time-input').value.trim();
+            if (!subject || !day || !time) return;
+
+            const timetable = JSON.parse(localStorage.getItem('timetable') || '[]');
+            timetable.push({ subject, day, time });
+            localStorage.setItem('timetable', JSON.stringify(timetable));
+            renderTimetable(timetable);
+
+            // Clear inputs
+            document.getElementById('subject-input').value = '';
+            document.getElementById('day-input').value = '';
+            document.getElementById('time-input').value = '';
+        }
+
+        function editTimetableEntry(index) {
+            const timetable = JSON.parse(localStorage.getItem('timetable') || '[]');
+            const entry = timetable[index];
+            const newSubject = prompt('Edit Subject:', entry.subject);
+            const newDay = prompt('Edit Day:', entry.day);
+            const newTime = prompt('Edit Time:', entry.time);
+            if (newSubject && newSubject.trim() && newDay && newTime && newTime.trim()) {
+                timetable[index] = { subject: newSubject.trim(), day: newDay, time: newTime.trim() };
+                localStorage.setItem('timetable', JSON.stringify(timetable));
+                renderTimetable(timetable);
+            }
+        }
+
+        function deleteTimetableEntry(index) {
+            const timetable = JSON.parse(localStorage.getItem('timetable') || '[]');
+            timetable.splice(index, 1);
+            localStorage.setItem('timetable', JSON.stringify(timetable));
+            renderTimetable(timetable);
+        }
+
+        function renderTimetable(timetable) {
+            const list = document.getElementById('timetable-list');
+            list.innerHTML = '';
+            timetable.forEach((entry, index) => {
+                const li = document.createElement('li');
+                li.className = 'timetable-item';
+                li.innerHTML = `
+                    <span>${entry.day}: ${entry.subject} (${entry.time})</span>
+                    <div>
+                        <button class="edit-btn" onclick="editTimetableEntry(${index})">Edit</button>
+                        <button class="delete-btn" onclick="deleteTimetableEntry(${index})">Delete</button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        }
+    </script>
+</body>
+</html>

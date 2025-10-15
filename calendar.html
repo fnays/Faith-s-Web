@@ -1,0 +1,396 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faith's Personal Portal - Calendar</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #fce7f3, #e6fffa);
+            color: #374151;
+        }
+        .nav-bar {
+            background: #f472b6;
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .nav-bar a {
+            color: white;
+            text-decoration: none;
+            margin: 0 1.5rem;
+            font-size: 1.1rem;
+            font-family: 'Georgia', serif;
+            transition: color 0.3s;
+        }
+        .nav-bar a:hover {
+            color: #e6fffa;
+        }
+        .container {
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        .calendar-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #f472b6;
+            font-family: 'Georgia', serif;
+            text-align: center;
+        }
+        .quote {
+            text-align: center;
+            font-style: italic;
+            color: #a78bfa;
+            margin: 1rem 0;
+        }
+        .input-group {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        .add-btn {
+            padding: 0.5rem 1rem;
+            background: #f472b6;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.3s;
+        }
+        .add-btn:hover {
+            background: #db2777;
+        }
+        .calendar-list {
+            list-style: none;
+            padding: 0;
+        }
+        .calendar-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .calendar-item span {
+            flex: 1;
+            text-align: left;
+        }
+        .edit-btn, .delete-btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.3s;
+        }
+        .edit-btn {
+            background: #4db6ac;
+            color: white;
+            margin-right: 0.5rem;
+        }
+        .edit-btn:hover {
+            background: #2a9d8f;
+        }
+        .delete-btn {
+            background: #f87171;
+            color: white;
+        }
+        .delete-btn:hover {
+            background: #dc2626;
+        }
+        .error {
+            color: #f87171;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+            text-align: center;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        .modal-content h2 {
+            color: #f472b6;
+            margin-bottom: 1rem;
+        }
+        .modal-content .input-group {
+            flex-direction: column;
+        }
+        .modal-content input {
+            margin-bottom: 0.5rem;
+        }
+        .modal-btn {
+            padding: 0.5rem 1rem;
+            margin: 0.5rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .save-btn {
+            background: #f472b6;
+            color: white;
+        }
+        .save-btn:hover {
+            background: #db2777;
+        }
+        .cancel-btn {
+            background: #d1d5db;
+            color: #374151;
+        }
+        .cancel-btn:hover {
+            background: #b0b7c3;
+        }
+        @media (max-width: 600px) {
+            .nav-bar {
+                flex-direction: column;
+                align-items: center;
+            }
+            .nav-bar a {
+                margin: 0.5rem 0;
+            }
+            .calendar-card {
+                padding: 1rem;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            .input-group {
+                flex-direction: column;
+            }
+            input[type="text"], .add-btn {
+                width: 100%;
+            }
+            .calendar-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .calendar-item span {
+                margin-bottom: 0.5rem;
+            }
+            .edit-btn, .delete-btn {
+                width: 100%;
+                margin: 0.2rem 0;
+            }
+            .modal-content {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="home.html">Home</a>
+        <a href="timetable.html">Timetable</a>
+        <a href="memories.html">Memories</a>
+        <a href="calendar.html">Calendar</a>
+    </div>
+    <div class="container">
+        <div class="calendar-card">
+            <h1>My Calendar</h1>
+            <p class="quote">"Plan today, shine tomorrow!"</p>
+            <div class="input-group">
+                <input type="text" id="date-input" placeholder="Date (e.g., 2025-10-15)">
+                <input type="text" id="event-input" placeholder="Event (e.g., Math Exam)">
+                <input type="text" id="time-input" placeholder="Time (e.g., 9:00 AM - 10:00 AM)">
+                <button class="add-btn" onclick="addCalendarEvent()">Add</button>
+            </div>
+            <p id="error" class="error"></p>
+            <ul class="calendar-list" id="calendar-list"></ul>
+        </div>
+    </div>
+
+    <div id="edit-modal" class="modal">
+        <div class="modal-content">
+            <h2>Edit Calendar Event</h2>
+            <div class="input-group">
+                <input type="text" id="edit-date" placeholder="Date (e.g., 2025-10-15)">
+                <input type="text" id="edit-event" placeholder="Event">
+                <input type="text" id="edit-time" placeholder="Time (e.g., 9:00 AM - 10:00 AM)">
+            </div>
+            <p id="edit-error" class="error"></p>
+            <button class="modal-btn save-btn" onclick="saveCalendarEvent()">Save</button>
+            <button class="modal-btn cancel-btn" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        // Check login state
+        if (localStorage.getItem('isLoggedIn') !== 'true') {
+            window.location.href = 'index.html';
+        }
+
+        // Validation regex
+        const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+        const timeRegex = /^\d{1,2}:\d{2}\s(AM|PM)\s-\s\d{1,2}:\d{2}\s(AM|PM)$/;
+
+        // Initialize calendar from localStorage
+        let calendar = JSON.parse(localStorage.getItem('calendar') || '[]');
+        renderCalendar(calendar);
+
+        let editIndex = -1;
+
+        function addCalendarEvent() {
+            const date = document.getElementById('date-input').value.trim();
+            const event = document.getElementById('event-input').value.trim();
+            const time = document.getElementById('time-input').value.trim();
+            const error = document.getElementById('error');
+
+            if (!date || !event || !time) {
+                error.textContent = 'Please fill in all fields.';
+                return;
+            }
+            if (!dateRegex.test(date)) {
+                error.textContent = 'Date must be in format YYYY-MM-DD';
+                return;
+            }
+            if (!timeRegex.test(time)) {
+                error.textContent = 'Time must be in format HH:MM AM/PM - HH:MM AM/PM';
+                return;
+            }
+
+            calendar.push({ date, event, time });
+            localStorage.setItem('calendar', JSON.stringify(calendar));
+            renderCalendar(calendar);
+
+            // Clear inputs and error
+            document.getElementById('date-input').value = '';
+            document.getElementById('event-input').value = '';
+            document.getElementById('time-input').value = '';
+            error.textContent = '';
+        }
+
+        function editCalendarEvent(index) {
+            editIndex = index;
+            const entry = calendar[index];
+            document.getElementById('edit-date').value = entry.date;
+            document.getElementById('edit-event').value = entry.event;
+            document.getElementById('edit-time').value = entry.time;
+            document.getElementById('edit-error').textContent = '';
+            document.getElementById('edit-modal').style.display = 'flex';
+        }
+
+        function saveCalendarEvent() {
+            const date = document.getElementById('edit-date').value.trim();
+            const event = document.getElementById('edit-event').value.trim();
+            const time = document.getElementById('edit-time').value.trim();
+            const error = document.getElementById('edit-error');
+
+            if (!date || !event || !time) {
+                error.textContent = 'Please fill in all fields.';
+                return;
+            }
+            if (!dateRegex.test(date)) {
+                error.textContent = 'Date must be in format YYYY-MM-DD';
+                return;
+            }
+            if (!timeRegex.test(time)) {
+                error.textContent = 'Time must be in format HH:MM AM/PM - HH:MM AM/PM';
+                return;
+            }
+
+            calendar[editIndex] = { date, event, time };
+            localStorage.setItem('calendar', JSON.stringify(calendar));
+            renderCalendar(calendar);
+            closeModal();
+        }
+
+        function deleteCalendarEvent(index) {
+            calendar.splice(index, 1);
+            localStorage.setItem('calendar', JSON.stringify(calendar));
+            renderCalendar(calendar);
+        }
+
+        function renderCalendar(calendar) {
+            const list = document.getElementById('calendar-list');
+            list.innerHTML = '';
+            calendar.forEach((entry, index) => {
+                const li = document.createElement('li');
+                li.className = 'calendar-item';
+                li.innerHTML = `
+                    <span>${entry.date}: ${entry.event} (${entry.time})</span>
+                    <div>
+                        <button class="edit-btn" onclick="editCalendarEvent(${index})">Edit</button>
+                        <button class="delete-btn" onclick="deleteCalendarEvent(${index})">Delete</button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        function closeModal() {
+            document.getElementById('edit-modal').style.display = 'none';
+            editIndex = -1;
+        }
+    </script>
+</body>
+</html>
